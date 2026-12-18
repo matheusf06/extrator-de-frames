@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Extrator de frames</title>
+<meta name="description" content="Ferramenta que extrai todos os quadros de um vídeo, frame por frame, direto no navegador. A pessoa escolhe um arquivo de vídeo, ajusta FPS, intervalo e formato, vê a grade de imagens e baixa tudo num ZIP. Visual escuro de película de cinema com acento amarelo. Também chamado de frame extractor, conversor de vídeo para imagens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#111);--ink:light-dark(#141414,#f2efe8);--mut:light-dark(#5f5b55,#a29d94);--card:light-dark(#fff,#1c1c1c);--line:light-dark(#d9d4ca,#2e2e2e);--acc:#ffc21a;--film:#0b0b0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:0;padding:0 18px;font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--film);color:#f2efe8;padding:28px 0 30px}
+.strip{height:16px;background:repeating-linear-gradient(90deg,#f2efe8 0 14px,transparent 14px 30px);opacity:.85;margin:0 0 22px;border-radius:2px}
+.strip.b{margin:24px 0 0}
+.hero h1{font-size:clamp(34px,7vw,52px)}
+.hero h1 span{color:var(--acc)}
+.hero p{color:#bdb8ae;max-width:62ch;margin:10px 0 0}
+.drop{display:grid;place-items:center;text-align:center;gap:8px;margin-top:22px;border:2px dashed #555;border-radius:16px;padding:30px 16px;cursor:pointer;min-height:180px;background:#161616}
+.drop.on{border-color:var(--acc);background:#1f1a0a}
+.drop b{font-size:20px}
+.drop small{color:#9a958c}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.pick{background:var(--acc);color:#111}
+video{width:100%;max-height:46vh;border-radius:12px;background:#000;display:none;margin-top:18px}
+</style>
+<header class="hero">
+ <div class="wrap">
+  <div class="strip"></div>
+  <h1>Vídeo em <span>frames</span>, quadro por quadro</h1>
+  <p>Escolha um vídeo e a página gera cada imagem dele. Tudo roda no seu aparelho: o vídeo não é enviado para lugar nenhum.</p>
+  <label class="drop" id="drop">
+   <input type="file" id="file" accept="video/*">
+   <b>Toque para escolher um vídeo</b>
+   <small>ou arraste o arquivo para cá · MP4, WebM, MOV</small>
+   <span class="pick" style="padding:10px 18px;border-radius:10px;font-weight:700">Escolher vídeo</span>
+  </label>
+  <video id="vid" controls playsinline muted></video>
+  <div class="strip b"></div>
+ </div>
+</header>
+
+<style>
+.opts{padding:26px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:14px}
+.f{display:grid;gap:4px}
+.f span{font-size:13px;color:var(--mut);font-weight:600}
+.f input,.f select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--ink)}
+.info{margin-top:14px;color:var(--mut);font-size:15px}
+.info b{color:var(--ink)}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.go .main{background:var(--ink);color:var(--bg);font-size:17px}
+.go .sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:18px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.msg{margin-top:10px;font-weight:600}
+.err{background:#ffe1dc;color:#7a1408;padding:12px 14px;border-radius:10px;margin-top:14px;display:none}
+</style>
+<section class="opts wrap">
+ <h2 style="font-size:28px">Ajustes</h2>
+ <div class="grid">
+  <label class="f"><span>Quadros por segundo</span><input id="fps" type="number" min="0.1" max="240" step="any" placeholder="Automático"></label>
+  <label class="f"><span>Início (segundos)</span><input id="ini" type="number" min="0" step="any" value="0"></label>
+  <label class="f"><span>Fim (segundos)</span><input id="fim" type="number" min="0" step="any" placeholder="Até o final"></label>
+  <label class="f"><span>Formato</span><select id="fmt"><option value="image/jpeg">JPG (menor)</option><option value="image/png">PNG (sem perda)</option><option value="image/webp">WebP</option></select></label>
+  <label class="f"><span>Largura máxima (px)</span><input id="larg" type="number" min="32" step="1" placeholder="Original"></label>
+ </div>
+ <p class="info" id="info">Nenhum vídeo carregado ainda.</p>
+ <div class="go">
+  <button class="main" id="start" disabled>Gerar todos os frames</button>
+  <button class="sec" id="stop" disabled>Parar</button>
+  <button class="sec" id="zip" disabled>Baixar ZIP</button>
+ </div>
+ <div class="bar" id="bar"><i id="barI"></i></div>
+ <p class="msg" id="msg"></p>
+ <p class="err" id="err"></p>
+</section>
+
+<style>
+.out{padding:18px 0 50px}
+.out header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+.thumbs figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer}
+.thumbs img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000}
+.thumbs figcaption{font-size:13px;padding:5px 8px;color:var(--mut);display:flex;justify-content:space-between}
+.empty{color:var(--mut);margin-top:12px}
+.more{margin-top:16px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(96vw,1100px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000c}
+dialog img{display:block;max-width:100%;max-height:72vh;margin:auto;background:#000}
+dialog div{display:flex;flex-wrap:wrap;gap:8px;padding:12px;align-items:center;justify-content:space-between}
+dialog button{background:var(--line);color:var(--ink)}
+</style>
+<section class="out wrap">
+ <header><h2 style="font-size:28px">Frames</h2><span id="cnt" style="color:var(--mut)"></span></header>
+ <p class="empty" id="empty">Os quadros aparecem aqui conforme são gerados. Toque em um para ver grande ou salvar só ele.</p>
+ <div class="thumbs" id="thumbs"></div>
+ <button class="more" id="more" hidden>Mostrar mais</button>
+</section>
+
+<dialog id="dlg">
+ <img id="big" alt="">
+ <div><span id="bigT"></span><span style="display:flex;gap:8px"><button id="prev">‹ Anterior</button><button id="next">Próximo ›</button><button id="one">Salvar este</button><button id="cls">Fechar</button></span></div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const vid=$('vid'),file=$('file'),drop=$('drop');
+let frames=[],shown=0,fpsAuto=0,running=false,stopReq=false,baseName='video',cur=0,dl=null;
+const PAGE=120;
+const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+
+if(window.claude?.use) window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+
+const err=t=>{const e=$('err');e.textContent=t||'';e.style.display=t?'block':'none'};
+const msg=t=>$('msg').textContent=t;
+const fmtT=s=>{const m=Math.floor(s/60),x=(s%60).toFixed(3).padStart(6,'0');return m+':'+x};
+
+function load(f){
+ if(!f)return;
+ if(!f.type.startsWith('video/')&&!/\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(f.name)){err('Esse arquivo não parece ser um vídeo.');return}
+ err('');reset();
+ baseName=f.name.replace(/\.[^.]+$/,'').replace(/[^\w\- ]+/g,'_')||'video';
+ vid.src=URL.createObjectURL(f);vid.style.display='block';
+ $('info').textContent='Carregando vídeo…';
+}
+file.onchange=()=>load(file.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};
+drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');load(e.dataTransfer.files[0])};
+
+vid.onloadedmetadata=async()=>{
+ info();
+ fpsAuto=await detectFps();
+ info();
+ $('start').disabled=false;
+};
+vid.onerror=()=>err('O navegador não conseguiu abrir esse vídeo. Tente outro formato (MP4 H.264 funciona em quase todo lugar).');
+
+function info(){
+ const d=vid.duration||0,f=+$('fps').value||fpsAuto||30;
+ const a=Math.max(0,+$('ini').value||0),b=Math.min(d,+$('fim').value||d);
+ const n=Math.max(0,Math.floor((b-a)*f+1e-6));
+ $('info').innerHTML='';
+ const parts=[['Duração',fmtT(d)],['Resolução',vid.videoWidth+'×'+vid.videoHeight],['FPS',(fpsAuto?fpsAuto.toFixed(2)+(+$('fps').value?'':' (detectado)'):'detectando…')],['Frames a gerar',n.toLocaleString('pt-BR')]];
+ parts.forEach(([k,v],i)=>{const s=document.createElement('span');s.append(k+': ');const bb=document.createElement('b');bb.textContent=v;s.append(bb);if(i<parts.length-1)s.append(' · ');$('info').append(s)});
+ if(n>3000){const w=document.createElement('div');w.style.marginTop='6px';w.textContent='Atenção: são muitos frames. Em celular pode faltar memória — use JPG, uma largura menor ou um trecho mais curto.';$('info').append(w)}
+}
+['fps','ini','fim'].forEach(i=>$(i).addEventListener('input',()=>vid.duration&&info()));
+
+function detectFps(){
+ return new Promise(res=>{
+  if(!('requestVideoFrameCallback' in HTMLVideoElement.prototype)){res(30);return}
+  const ts=[];let done=false;
+  const fin=()=>{if(done)return;done=true;vid.pause();vid.currentTime=0;
+   const d=[];for(let i=1;i<ts.length;i++){const x=ts[i]-ts[i-1];if(x>0.001)d.push(x)}
+   if(d.length<3){res(30);return}
+   d.sort((a,b)=>a-b);const m=d[Math.floor(d.length*0.25)];
+   let f=1/m;const std=[23.976,24,25,29.97,30,48,50,59.94,60,90,120];
+   const near=std.reduce((p,c)=>Math.abs(c-f)<Math.abs(p-f)?c:p);if(Math.abs(near-f)/f<0.04)f=near;
+   res(f)};
+  const cb=(now,md)=>{ts.push(md.mediaTime);if(ts.length>=24)fin();else vid.requestVideoFrameCallback(cb)};
+  vid.requestVideoFrameCallback(cb);
+  vid.muted=true;
+  vid.play().catch(()=>fin());
+  setTimeout(fin,2500);
+ });
+}
+
+const seek=t=>new Promise((res,rej)=>{
+ const ok=()=>{vid.removeEventListener('seeked',ok);clearTimeout(to);
+  if('requestVideoFrameCallback' in vid){let r=false;vid.requestVideoFrameCallback(()=>{r=true;res()});setTimeout(()=>{if(!r)res()},120)}else res()};
+ const to=setTimeout(()=>{vid.removeEventListener('seeked',ok);res()},4000);
+ vid.addEventListener('seeked',ok);vid.currentTime=t;
+});
+
+$('start').onclick=async()=>{
+ if(running)return;
+ reset(true);err('');
+ const d=vid.duration,f=+$('fps').value||fpsAuto||30;
+ const a=Math.max(0,+$('ini').value||0),b=Math.min(d,+$('fim').value||d);
+ const n=Math.floor((b-a)*f+1e-6);
+ if(n<1){err('O intervalo escolhido não tem nenhum frame.');return}
+ const type=$('fmt').value,mw=+$('larg').value||vid.videoWidth;
+ const w=Math.min(mw,vid.videoWidth),h=Math.round(vid.videoHeight*w/vid.videoWidth);
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');
+ running=true;stopReq=false;vid.pause();
+ $('start').disabled=true;$('stop').disabled=false;$('zip').disabled=true;$('bar').style.display='block';
+ const pad=String(n).length;
+ const t0=performance.now();
+ for(let i=0;i<n;i++){
+  if(stopReq)break;
+  const t=a+(i+0.5)/f;
+  await seek(Math.min(t,d-0.0005));
+  cx.drawImage(vid,0,0,w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,type,0.92));
+  if(!blob){err('Não foi possível gerar a imagem. Tente outro formato.');break}
+  frames.push({blob,t,name:baseName+'_'+String(i+1).padStart(pad,'0')+'.'+(ext[blob.type]||'jpg'),url:null});
+  if(shown<PAGE)renderUpTo(Math.min(frames.length,PAGE));
+  if(i%3===0||i===n-1){
+   $('barI').style.width=((i+1)/n*100)+'%';
+   const el=(performance.now()-t0)/1000,rest=el/(i+1)*(n-i-1);
+   msg('Frame '+(i+1).toLocaleString('pt-BR')+' de '+n.toLocaleString('pt-BR')+' · faltam ~'+Math.ceil(rest)+' s');
+   $('cnt').textContent=frames.length.toLocaleString('pt-BR')+' frames';
+  }
+ }
+ running=false;$('start').disabled=false;$('stop').disabled=true;$('zip').disabled=!frames.length;
+ msg((stopReq?'Parado. ':'Pronto! ')+frames.length.toLocaleString('pt-BR')+' frames gerados.');
+ $('cnt').textContent=frames.length.toLocaleString('pt-BR')+' frames';
+ $('more').hidden=shown>=frames.length;
+};
+$('stop').onclick=()=>{stopReq=true};
+
+function card(i){
+ const fr=frames[i];if(!fr.url)fr.url=URL.createObjectURL(fr.blob);
+ const fg=document.createElement('figure');fg.tabIndex=0;
+ const im=document.createElement('img');im.loading='lazy';im.src=fr.url;im.alt='Frame '+(i+1);
+ const cap=document.createElement('figcaption');
+ const a=document.createElement('span');a.textContent='#'+(i+1);
+ const b=document.createElement('span');b.textContent=fmtT(fr.t);
+ cap.append(a,b);fg.append(im,cap);
+ fg.onclick=()=>openBig(i);fg.onkeydown=e=>{if(e.key==='Enter')openBig(i)};
+ return fg;
+}
+function renderUpTo(k){const T=$('thumbs');while(shown<k&&shown<frames.length){T.append(card(shown));shown++}$('empty').style.display=shown?'none':'block'}
+$('more').onclick=()=>{renderUpTo(shown+PAGE);$('more').hidden=shown>=frames.length};
+
+function openBig(i){
+ cur=i;const fr=frames[i];if(!fr.url)fr.url=URL.createObjectURL(fr.blob);
+ $('big').src=fr.url;$('bigT').textContent='Frame '+(i+1)+' de '+frames.length+' · '+fmtT(fr.t);
+ if(!$('dlg').open)$('dlg').showModal();
+}
+$('prev').onclick=()=>cur>0&&openBig(cur-1);
+$('next').onclick=()=>cur<frames.length-1&&openBig(cur+1);
+$('cls').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+$('one').onclick=()=>save(frames[cur].name,frames[cur].blob);
+
+async function save(filename,blob){
+ err('');
+ if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return}
+ try{await dl.save({filename,data:blob})}
+ catch(e){
+  try{await dl.save({filename,data:new Uint8Array(await blob.arrayBuffer())})}
+  catch(e2){if(!/cancel|declin|abort/i.test(String(e2?.message||e2)))err('O download não foi concluído: '+(e2?.message||e2))}
+ }
+}
+
+$('zip').onclick=async()=>{
+ if(!frames.length)return;
+ $('zip').disabled=true;msg('Montando o ZIP…');
+ try{
+  const z=new JSZip();
+  frames.forEach(f=>z.file(f.name,f.blob));
+  const out=await z.generateAsync({type:'blob',compression:'STORE'},m=>{$('barI').style.width=m.percent+'%';msg('Montando o ZIP… '+Math.round(m.percent)+'%')});
+  msg('ZIP pronto ('+(out.size/1048576).toFixed(1)+' MB).');
+  await save(baseName+'_frames.zip',out);
+ }catch(e){err('Não deu para montar o ZIP (talvez falte memória). Tente menos frames ou JPG. '+(e?.message||''))}
+ $('zip').disabled=false;
+};
+
+function reset(keepVideo){
+ frames.forEach(f=>f.url&&URL.revokeObjectURL(f.url));
+ frames=[];shown=0;$('thumbs').innerHTML='';$('empty').style.display='block';$('cnt').textContent='';
+ $('barI').style.width='0';$('more').hidden=true;msg('');
+ if(!keepVideo){$('start').disabled=true;$('zip').disabled=true}
+}
+}
+</script>
+</body>
+</html>
