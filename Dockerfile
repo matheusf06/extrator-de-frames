@@ -5,4 +5,4 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
 ENV PORT=10000
-CMD gunicorn -w 1 --threads 2 -t 600 -b 0.0.0.0:$PORT app:app
+CMD gunicorn -w 1 --threads 8 -t 600 -b 0.0.0.0:$PORT app:app
