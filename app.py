@@ -381,7 +381,7 @@ f.onsubmit=e=>{e.preventDefault();st.textContent='';
 function voltar(m){clearTimeout(timer);mem.set(null);$('job').classList.add('hide');$('form').classList.remove('hide');st.textContent=m;document.title='Extrator de frames'}
 
 function acompanhar(id){clearTimeout(timer);mostrarJob();
- $('aviso').textContent='Pode trocar de aba, bloquear a tela ou até fechar esta página: o servidor continua trabalhando. Ao voltar aqui, o progresso aparece de novo. O ZIP fica disponível por 2 horas.';
+ $('aviso').textContent='Pode trocar de aba ou bloquear a tela: o servidor continua trabalhando, e ao voltar aqui o progresso aparece de novo. Só não feche esta página por mais de 15 minutos, porque o servidor gratuito desliga quando ninguém o acessa. O ZIP fica disponível por 2 horas.';
  const tick=async()=>{
   try{const r=await fetch('/status/'+id,{cache:'no-store'});const j=await r.json();falhas=0;
    if(j.fase==='sumiu'){voltar(j.msg);return}
